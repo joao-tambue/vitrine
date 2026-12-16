@@ -40,7 +40,6 @@ export default function Home({ tools, onRecheckTools, onOpen, onRecord }: Props)
     load();
   }, [load]);
 
-  // Drop a video file anywhere on the window to open it.
   useEffect(() => {
     const un = getCurrentWebview().onDragDropEvent((e) => {
       const p = e.payload;

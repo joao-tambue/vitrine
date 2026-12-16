@@ -58,6 +58,28 @@ cd src-tauri && cargo test   # Rust unit tests (filter graph, frame detection, p
 npm run tauri build     # installers in src-tauri/target/release/bundle
 ```
 
+## Device frames
+
+Vitrine draws a few generic frames in code. For real devices, download the
+frame library once:
+
+```sh
+npm run frames:fetch                  # about 100 frames, ~80 MB
+npm run frames:fetch -- --only=pixel  # or just one group: iphone, ipad, mac, pixel
+```
+
+The frames land in the app's data folder (`%LOCALAPPDATA%\app.vitrine.desktop\frames`
+on Windows) and the editor loads them on its own. They are never committed or
+bundled:
+
+- **iPhone, iPad, Mac**: Apple Design Resources product bezels (via the PNG
+  exports in [blaineam/Monkr](https://github.com/blaineam/Monkr)). Apple only
+  licenses these for mock-ups of software that runs on Apple operating systems.
+- **Google Pixel**: Android Studio device art (AOSP), Apache License 2.0.
+
+Any other PNG with a transparent screen works too: pick its folder under
+"Add frames folder…" in the editor.
+
 ## How it works
 
 ```

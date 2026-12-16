@@ -1,12 +1,5 @@
-//! Screen recording.
-//!
-//! Windows: sources are enumerated with Win32 (monitors + top-level app
-//! windows) and recorded with FFmpeg's `gdigrab` device. A window is recorded
-//! as its on-screen rectangle (it is brought to the front first): capturing
-//! the region instead of the window's own surface avoids the black frames
-//! GPU-composited apps (browsers, Electron, UWP) give with `title=` capture.
-//!
-//! Other platforms: import-only for now.
+//! Windows are recorded as their on-screen region: gdigrab's `title=` capture
+//! gives black frames for GPU-composited apps (browsers, Electron, UWP).
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Stdio};
@@ -31,8 +24,7 @@ pub struct Source {
     pub primary: bool,
 }
 
-/// `gdigrab` region (absolute desktop coordinates) for a source; the size is
-/// rounded down to even numbers because H.264 4:2:0 needs it.
+/// H.264 4:2:0 needs even sizes.
 pub fn capture_region(src: &Source) -> (i32, i32, u32, u32) {
     (src.x, src.y, src.width & !1, src.height & !1)
 }
@@ -45,7 +37,6 @@ pub fn gdigrab_args(region: (i32, i32, u32, u32), fps: u32, encoder: &str, outpu
         "-offset_x".into(), x.to_string(), "-offset_y".into(), y.to_string(),
         "-video_size".into(), format!("{w}x{h}"), "-i".into(), "desktop".into(),
     ];
-    // Recording favours speed; the export re-encodes at full quality anyway.
     match encoder {
         "h264_mf" => a.extend(["-c:v", "h264_mf", "-b:v", "20M", "-pix_fmt", "nv12"].map(String::from)),
         _ => a.extend(
@@ -97,8 +88,6 @@ impl CaptureState {
             .stderr(Stdio::piped());
         let mut child = cmd.spawn().map_err(|e| format!("Could not start ffmpeg: {e}"))?;
 
-        // gdigrab fails fast on a bad region; surface that instead of a
-        // recording that silently never starts.
         std::thread::sleep(Duration::from_millis(400));
         if let Ok(Some(status)) = child.try_wait() {
             let mut err = String::new();
@@ -126,8 +115,7 @@ impl CaptureState {
         Ok(())
     }
 
-    /// Stops gracefully (`q` lets ffmpeg finalise the MP4), falling back to a
-    /// kill after a few seconds. Returns the recorded file.
+    /// `q` lets ffmpeg finalise the MP4; kill only if it does not exit.
     pub fn stop(&self) -> Result<(PathBuf, f64), String> {
         let mut rec = self
             .current
@@ -304,8 +292,6 @@ mod platform {
         Ok(displays)
     }
 
-    /// Re-reads the live rectangle right before recording (windows move,
-    /// monitors get rearranged) and brings a window to the front.
     pub fn refresh(src: &Source) -> Result<Source, String> {
         if let Some(raw) = src.id.strip_prefix("window:") {
             let hwnd = raw.parse::<isize>().map_err(|_| "Bad window id")? as HWND;
@@ -334,8 +320,7 @@ mod platform {
             .ok_or_else(|| "That display is no longer connected. Refresh the list.".into())
     }
 
-    /// Hides (or re-shows) our own window from screen capture, so the
-    /// recording pill never ends up in the video. Windows 10 2004+.
+    /// Keeps the recording pill out of the video. Windows 10 2004+.
     pub fn set_capture_excluded(hwnd: isize, excluded: bool) -> Result<(), String> {
         let affinity = if excluded { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
         let ok = unsafe { SetWindowDisplayAffinity(hwnd as HWND, affinity) };

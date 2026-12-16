@@ -20,7 +20,7 @@ export interface FrameDef {
   width: number;
   height: number;
   hole: FrameHole;
-  source: { kind: "builtin"; draw: DrawFn } | { kind: "file"; path: string; url: string };
+  source: { kind: "builtin"; draw: DrawFn } | { kind: "file"; path: string; url: string; thumbUrl?: string };
 }
 
 export const FRAMELESS_ID = "frameless";
@@ -78,7 +78,6 @@ function phone(id: string, name: string, metal: string[], button: string): Frame
         ctx.roundRect(24, 10, 1020, 2140, 160);
         ctx.fill();
         cutHole(ctx, hole);
-        // Camera pill, drawn over the screen.
         ctx.fillStyle = "#000";
         ctx.beginPath();
         ctx.roundRect(W / 2 - 170, 74, 340, 100, 50);
@@ -138,7 +137,6 @@ function laptop(id: string, name: string, metal: string[]): FrameDef {
     source: {
       kind: "builtin",
       draw: designed(W, H, (ctx) => {
-        // Lid
         ctx.fillStyle = band(ctx, 300, 0, 2900, 0, metal);
         ctx.beginPath();
         ctx.roundRect(300, 0, 2600, 1724, [64, 64, 0, 0]);
@@ -152,7 +150,6 @@ function laptop(id: string, name: string, metal: string[]): FrameDef {
         ctx.beginPath();
         ctx.arc(W / 2, 42, 11, 0, Math.PI * 2);
         ctx.fill();
-        // Base
         ctx.fillStyle = band(ctx, 0, 1724, 0, 1780, [metal[0], metal[metal.length - 1]]);
         ctx.beginPath();
         ctx.roundRect(40, 1724, 3120, 56, [6, 6, 80, 80]);
@@ -271,7 +268,7 @@ export function frameFromScan(f: ScannedFrame): FrameDef {
     width: f.frameW,
     height: f.frameH,
     hole: f.hole,
-    source: { kind: "file", path: f.path, url: fileUrl(f.path) },
+    source: { kind: "file", path: f.path, url: fileUrl(f.path), thumbUrl: f.thumb ? fileUrl(f.thumb) : undefined },
   };
 }
 

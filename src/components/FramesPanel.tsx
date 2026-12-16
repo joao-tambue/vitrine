@@ -21,7 +21,7 @@ function Thumb({ frame }: { frame: FrameDef }) {
       {frame.source.kind === "builtin" ? (
         <canvas ref={ref} style={{ width: w, height: h }} />
       ) : (
-        <img src={frame.source.url} alt="" loading="lazy" />
+        <img src={frame.source.thumbUrl ?? frame.source.url} alt="" loading="lazy" decoding="async" />
       )}
     </div>
   );

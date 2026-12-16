@@ -1,16 +1,3 @@
-//! Composites the final video with FFmpeg.
-//!
-//! The frontend computes the layout (the same numbers that drive the live
-//! preview) and renders three still layers as PNG: the background (with the
-//! drop shadow baked in), the screen mask (rounded corners) and, for device
-//! mockups, the device frame. FFmpeg only has to scale, mask and stack them.
-//!
-//! ```text
-//! video ─scale/crop→ hole size ─alphamerge(mask)→ screen
-//!   [device] transparent canvas ← screen @ hole, ← frame on top
-//! device ─crop(visible)→ overlay onto background @ pos → H.264
-//! ```
-
 use std::path::PathBuf;
 use std::process::{ChildStdin, Stdio};
 use std::sync::Mutex;
@@ -36,26 +23,21 @@ pub struct ExportJob {
     pub layout: ExportLayout,
 }
 
-/// Integer pixel geometry of the output, all in output-canvas pixels.
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportLayout {
     pub canvas_w: u32,
     pub canvas_h: u32,
-    /// The device (frame image, or the video itself when frameless).
     pub device_w: u32,
     pub device_h: u32,
-    /// Where the video sits inside the device.
     pub hole_x: u32,
     pub hole_y: u32,
     pub hole_w: u32,
     pub hole_h: u32,
-    /// The part of the device that stays visible ("Device crop").
     pub crop_x: u32,
     pub crop_y: u32,
     pub crop_w: u32,
     pub crop_h: u32,
-    /// Top-left of the visible part on the canvas.
     pub pos_x: i32,
     pub pos_y: i32,
 }
@@ -138,7 +120,6 @@ pub fn encoder_args(encoder: &str, bitrate_kbps: u32) -> Vec<String> {
             "-c:v".into(), encoder.into(), "-b:v".into(), format!("{b}k"),
             "-pix_fmt".into(), "nv12".into(),
         ],
-        // libx264: constant quality, capped by the chosen bitrate.
         _ => vec![
             "-c:v".into(), "libx264".into(), "-preset".into(), "medium".into(),
             "-crf".into(), "18".into(), "-maxrate".into(), format!("{b}k"),
@@ -184,8 +165,7 @@ pub fn build_args(job: &ExportJob, encoder: &str) -> Vec<String> {
     a
 }
 
-/// The running export, so the UI can cancel it. FFmpeg stops cleanly when it
-/// reads `q` on stdin, which works the same on every OS.
+/// FFmpeg stops cleanly when it reads `q` on stdin, on every OS.
 #[derive(Default)]
 pub struct ExportState {
     running: Mutex<Option<(ChildStdin, bool)>>,

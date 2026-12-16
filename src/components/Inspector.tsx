@@ -8,7 +8,6 @@ export interface Look {
   quality: Quality;
   crop: Crop;
   cropPreset: string;
-  /** Frameless corner radius, % of the video's short side. */
   radiusPct: number;
   shadow: Shadow;
 }
