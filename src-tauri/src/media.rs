@@ -1,4 +1,3 @@
-//! Probing videos and preparing a preview copy the webview can play.
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -109,7 +108,6 @@ pub fn webview_can_play(path: &Path, info: &VideoInfo) -> bool {
     container_ok && codec_ok && pix_ok
 }
 
-/// Transcodes a lightweight H.264 copy for previewing, reporting progress.
 pub fn make_preview_proxy(
     tools: &Tools,
     input: &Path,
@@ -122,7 +120,6 @@ pub fn make_preview_proxy(
         .arg(input)
         .args([
             "-map", "0:v:0", "-map", "0:a:0?",
-            // Cap the long side at 1920 to keep the proxy quick to make.
             "-vf", "scale='if(gt(iw,ih),min(1920,iw),-2)':'if(gt(iw,ih),-2,min(1920,ih))'",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
@@ -135,8 +132,6 @@ pub fn make_preview_proxy(
     wait_with_progress(child, duration, on_progress)
 }
 
-/// Reads `-progress pipe:1` output until ffmpeg exits. Returns ffmpeg's last
-/// stderr lines on failure.
 pub fn wait_with_progress(
     mut child: Child,
     duration: f64,

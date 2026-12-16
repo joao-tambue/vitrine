@@ -23,7 +23,6 @@ type ExportState =
 function initialLook(origin: Origin): Look {
   return {
     background: { kind: "gradient", colors: ["#a18cd1", "#fbc2eb"] },
-    // Full-screen recordings need less breathing room than windows/clips.
     padding: origin === "display" ? 0.06 : 0.14,
     aspect: "auto",
     quality: "1080p",
@@ -50,10 +49,22 @@ export default function Editor({ video, origin, tools, onBack }: Props) {
   const [trim, setTrim] = useState<[number, number]>([0, video.info.duration]);
   const [framesDir, setFramesDir] = useState<string | null>(() => localStorage.getItem(FRAMES_DIR_KEY));
   const [userFrames, setUserFrames] = useState<FrameDef[]>([]);
+  const [libraryFrames, setLibraryFrames] = useState<FrameDef[]>([]);
   const [scanning, setScanning] = useState(false);
   const [exporting, setExporting] = useState<ExportState>({ phase: "idle" });
 
-  // User frame folder: scan on start and whenever it changes.
+  useEffect(() => {
+    let alive = true;
+    api
+      .frameLibraryDir()
+      .then((dir) => (dir ? api.scanFrames(dir) : []))
+      .then((found) => alive && setLibraryFrames(found.map(frameFromScan)))
+      .catch((e) => alive && toast(errorText(e), { error: true }));
+    return () => {
+      alive = false;
+    };
+  }, [toast]);
+
   useEffect(() => {
     if (!framesDir) {
       setUserFrames([]);
@@ -81,7 +92,10 @@ export default function Editor({ video, origin, tools, onBack }: Props) {
     setFramesDir(dir);
   };
 
-  const frames = useMemo(() => [...BUILTIN_FRAMES, ...userFrames], [userFrames]);
+  const frames = useMemo(() => {
+    const seen = new Set<string>();
+    return [...libraryFrames, ...userFrames, ...BUILTIN_FRAMES].filter((f) => !seen.has(f.id) && !!seen.add(f.id));
+  }, [libraryFrames, userFrames]);
   const frame = frameId === FRAMELESS_ID ? null : (frames.find((f) => f.id === frameId) ?? null);
 
   const subject: Subject = useMemo(() => {
@@ -99,14 +113,12 @@ export default function Editor({ video, origin, tools, onBack }: Props) {
 
   const selectFrame = (id: string) => {
     setFrameId(id);
-    // Device mockups read best as vertical stories; frameless keeps its shape.
     if (id !== FRAMELESS_ID && look.aspect === "auto" && frameId === FRAMELESS_ID) {
       const f = frames.find((x) => x.id === id);
       if (f && f.height > f.width) changeLook({ aspect: "9:16", padding: 0.14 });
     }
   };
 
-  // Start playing once the preview is ready; prefer the element's own duration.
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;

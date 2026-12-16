@@ -1,4 +1,3 @@
-/** 75.456 → "01:15.45" */
 export function formatTime(secs: number): string {
   const s = Math.max(0, secs);
   const m = Math.floor(s / 60);

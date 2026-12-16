@@ -1,8 +1,3 @@
-//! Locating and launching the external FFmpeg tools.
-//!
-//! Vitrine never links FFmpeg: it shells out to `ffmpeg` / `ffprobe`, which
-//! keeps the app small and lets users bring whatever build they trust.
-
 use std::env;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -15,7 +10,6 @@ const EXE_SUFFIX: &str = ".exe";
 #[cfg(not(windows))]
 const EXE_SUFFIX: &str = "";
 
-/// A `Command` that never flashes a console window on Windows.
 pub fn command(program: impl AsRef<OsStr>) -> Command {
     #[allow(unused_mut)]
     let mut cmd = Command::new(program);
@@ -33,10 +27,8 @@ pub fn command(program: impl AsRef<OsStr>) -> Command {
 pub struct Tools {
     pub ffmpeg: Option<PathBuf>,
     pub ffprobe: Option<PathBuf>,
-    /// H.264 encoder Vitrine will use for exports (best available).
     pub h264_encoder: Option<String>,
     pub ffmpeg_version: Option<String>,
-    /// Shown in the UI when FFmpeg is missing.
     pub install_hint: String,
 }
 
@@ -70,7 +62,6 @@ pub fn install_hint() -> String {
     }
 }
 
-/// Finds `ffmpeg`/`ffprobe` and probes which H.264 encoder works.
 pub fn discover(resource_dir: Option<&Path>) -> Tools {
     let ffmpeg = locate("ffmpeg", resource_dir);
     let ffprobe = locate("ffprobe", resource_dir);
@@ -87,10 +78,8 @@ pub fn discover(resource_dir: Option<&Path>) -> Tools {
     }
 }
 
-/// Search order: `VITRINE_<TOOL>` env override, a copy bundled with the app,
-/// the PATH, then well-known install folders (GUI apps on macOS do not
-/// inherit the shell PATH, and winget links may be missing from a PATH that
-/// predates the install).
+/// Well-known folders are checked too: macOS GUI apps do not inherit the shell
+/// PATH, and a PATH older than a winget install lacks its links.
 pub fn locate(tool: &str, resource_dir: Option<&Path>) -> Option<PathBuf> {
     let file = format!("{tool}{EXE_SUFFIX}");
     let mut candidates: Vec<PathBuf> = Vec::new();

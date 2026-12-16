@@ -44,7 +44,6 @@ fn stamp() -> u128 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
 }
 
-/// Lets the webview load this file through the asset protocol.
 fn allow_asset(app: &AppHandle, path: &Path) -> CmdResult<()> {
     app.asset_protocol_scope().allow_file(path).map_err(|e| e.to_string())
 }
@@ -74,8 +73,6 @@ struct OpenedVideo {
     proxied: bool,
 }
 
-/// Probes a video and, if the webview cannot play it directly, makes an
-/// H.264 preview copy (emitting `prepare-progress` 0..1).
 #[tauri::command]
 async fn open_video(app: AppHandle, state: State<'_, AppState>, path: PathBuf) -> CmdResult<OpenedVideo> {
     let tools = tools(&state);
@@ -102,8 +99,7 @@ async fn open_video(app: AppHandle, state: State<'_, AppState>, path: PathBuf) -
     Ok(opened)
 }
 
-/// Stores a rendered layer (PNG bytes as the raw request body) in the cache
-/// and returns its path. The file name comes from the `x-name` header.
+/// Raw PNG body; the file name comes from the `x-name` header.
 #[tauri::command]
 fn write_render_layer(app: AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<PathBuf> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
@@ -201,15 +197,27 @@ fn set_capture_excluded(window: WebviewWindow, excluded: bool) -> CmdResult<()> 
 }
 
 #[tauri::command]
+fn frame_library_dir(app: AppHandle) -> CmdResult<Option<PathBuf>> {
+    let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("frames");
+    Ok(dir.is_dir().then_some(dir))
+}
+
+#[tauri::command]
 async fn scan_frames(app: AppHandle, dir: PathBuf) -> CmdResult<Vec<FrameInfo>> {
     let cache_file = cache_dir(&app)?.join("frames-cache.json");
     let scan_dir = dir.clone();
+    let thumbs = frames::thumbs_dir(&cache_file);
     let found = tauri::async_runtime::spawn_blocking(move || frames::scan(&scan_dir, &cache_file))
         .await
         .map_err(|e| e.to_string())??;
     app.asset_protocol_scope()
         .allow_directory(&dir, true)
         .map_err(|e| e.to_string())?;
+    if thumbs.is_dir() {
+        app.asset_protocol_scope()
+            .allow_directory(&thumbs, false)
+            .map_err(|e| e.to_string())?;
+    }
     Ok(found)
 }
 
@@ -239,6 +247,7 @@ pub fn run() {
             stop_recording,
             set_capture_excluded,
             scan_frames,
+            frame_library_dir,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Vitrine")

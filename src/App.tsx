@@ -38,7 +38,6 @@ export default function App() {
     };
   }, []);
 
-  /** Probe (and if needed transcode a preview of) a file, then open the editor. */
   const openVideo = useCallback(
     async (path: string, origin: Origin) => {
       setPreparing(0);

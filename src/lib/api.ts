@@ -44,6 +44,7 @@ export interface ScannedFrame {
   frameW: number;
   frameH: number;
   hole: { x: number; y: number; w: number; h: number; radius: number };
+  thumb: string | null;
 }
 
 export interface ExportLayout {
@@ -86,6 +87,7 @@ export const api = {
   stopRecording: () => invoke<{ path: string; seconds: number }>("stop_recording"),
   setCaptureExcluded: (excluded: boolean) => invoke<void>("set_capture_excluded", { excluded }),
   scanFrames: (dir: string) => invoke<ScannedFrame[]>("scan_frames", { dir }),
+  frameLibraryDir: () => invoke<string | null>("frame_library_dir"),
   defaultExportPath: () => invoke<string>("default_export_path"),
   exportVideo: (job: ExportJob) => invoke<string>("export_video", { job }),
   cancelExport: () => invoke<boolean>("cancel_export"),

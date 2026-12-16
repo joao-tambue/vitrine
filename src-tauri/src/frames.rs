@@ -1,10 +1,3 @@
-//! User-supplied device frames: PNG mockups whose screen is transparent.
-//!
-//! For each PNG we find the screen "hole" by flood-filling the transparent
-//! region that contains the image centre, then estimate the screen's corner
-//! radius from how far the hole's bounding-box corner is from the fill.
-//! Results are cached by path + size + mtime, so rescans are instant.
-
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
@@ -19,6 +12,8 @@ pub struct FrameInfo {
     pub frame_w: u32,
     pub frame_h: u32,
     pub hole: Hole,
+    #[serde(default)]
+    pub thumb: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
@@ -31,11 +26,8 @@ pub struct Hole {
     pub radius: f64,
 }
 
-/// Alpha at or below this counts as "see-through screen".
 const ALPHA_THRESHOLD: u8 = 16;
 
-/// Finds the transparent screen region connected to the centre pixel.
-/// `alpha` is row-major, `w * h` long.
 pub fn detect_hole(alpha: &[u8], w: u32, h: u32) -> Option<Hole> {
     let (wu, hu) = (w as usize, h as usize);
     if wu < 8 || hu < 8 || alpha.len() != wu * hu {
@@ -140,6 +132,26 @@ fn stamp(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// 32 CSS px at up to 3x.
+const THUMB_SIZE: u32 = 96;
+
+fn thumb_path(thumbs: &Path, key: &str, stamp: &str) -> PathBuf {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (key, stamp).hash(&mut h);
+    thumbs.join(format!("{:016x}.png", h.finish()))
+}
+
+fn write_thumb(png: &Path, out: &Path) -> Option<PathBuf> {
+    if out.is_file() {
+        return Some(out.to_path_buf());
+    }
+    let img = image::open(png).ok()?;
+    std::fs::create_dir_all(out.parent()?).ok()?;
+    img.thumbnail(THUMB_SIZE, THUMB_SIZE).save(out).ok()?;
+    Some(out.to_path_buf())
+}
+
 fn collect_pngs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
@@ -156,8 +168,10 @@ fn collect_pngs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Scans `dir` (two levels deep) for usable frames. PNGs without an enclosed
-/// transparent screen are skipped. The category is the containing folder.
+pub fn thumbs_dir(cache_file: &Path) -> PathBuf {
+    cache_file.parent().unwrap_or(Path::new(".")).join("frame-thumbs")
+}
+
 pub fn scan(dir: &Path, cache_file: &Path) -> Result<Vec<FrameInfo>, String> {
     if !dir.is_dir() {
         return Err(format!("{} is not a folder.", dir.display()));
@@ -190,12 +204,21 @@ pub fn scan(dir: &Path, cache_file: &Path) -> Result<Vec<FrameInfo>, String> {
                     frame_w: fw,
                     frame_h: fh,
                     hole,
+                    thumb: None,
                 });
-                cache.entries.insert(key, CacheEntry { stamp: st, info: info.clone() });
+                cache.entries.insert(key.clone(), CacheEntry { stamp: st.clone(), info: info.clone() });
                 info
             }
         };
-        frames.extend(info);
+        if let Some(mut info) = info {
+            if info.thumb.as_ref().is_none_or(|t| !t.is_file()) {
+                info.thumb = write_thumb(&png, &thumb_path(&thumbs_dir(cache_file), &key, &st));
+                if let Some(e) = cache.entries.get_mut(&key) {
+                    e.info = Some(info.clone());
+                }
+            }
+            frames.push(info);
+        }
     }
 
     if let Some(parent) = cache_file.parent() {
@@ -209,12 +232,10 @@ pub fn scan(dir: &Path, cache_file: &Path) -> Result<Vec<FrameInfo>, String> {
 mod tests {
     use super::*;
 
-    /// An opaque `w×h` device with a transparent rounded screen.
     fn device(w: u32, h: u32, sx: u32, sy: u32, sw: u32, sh: u32, r: f64) -> Vec<u8> {
         let mut a = vec![255u8; (w * h) as usize];
         for y in sy..sy + sh {
             for x in sx..sx + sw {
-                // Distance from the nearest corner-circle centre.
                 let fx = (x as f64 + 0.5).clamp(sx as f64 + r, (sx + sw) as f64 - r);
                 let fy = (y as f64 + 0.5).clamp(sy as f64 + r, (sy + sh) as f64 - r);
                 let d = ((x as f64 + 0.5 - fx).powi(2) + (y as f64 + 0.5 - fy).powi(2)).sqrt();
@@ -244,10 +265,8 @@ mod tests {
 
     #[test]
     fn rejects_open_backgrounds() {
-        // Fully transparent image: the fill reaches the border.
         let a = vec![0u8; 100 * 100];
         assert!(detect_hole(&a, 100, 100).is_none());
-        // Fully opaque image: nothing to fill.
         let a = vec![255u8; 100 * 100];
         assert!(detect_hole(&a, 100, 100).is_none());
     }
@@ -258,5 +277,31 @@ mod tests {
         a[(200 * 400 + 200) as usize] = 255;
         let hole = detect_hole(&a, 400, 400).unwrap();
         assert_eq!((hole.w, hole.h), (360, 360));
+    }
+}
+
+#[cfg(test)]
+mod library_check {
+    /// `VITRINE_FRAMES_DIR=<folder> cargo test library_check -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs VITRINE_FRAMES_DIR pointing at a frame folder"]
+    fn scans_a_real_library() {
+        let dir = std::path::PathBuf::from(std::env::var("VITRINE_FRAMES_DIR").expect("set VITRINE_FRAMES_DIR"));
+        let mut pngs = Vec::new();
+        super::collect_pngs(&dir, 2, &mut pngs);
+        let mut missed = Vec::new();
+        for png in &pngs {
+            match super::analyze_png(png) {
+                Ok(Some((w, h, hole))) => println!(
+                    "ok   {:<60} {w}x{h} hole {}x{} at {},{} r{}",
+                    png.strip_prefix(&dir).unwrap().display(), hole.w, hole.h, hole.x, hole.y, hole.radius
+                ),
+                other => {
+                    println!("MISS {} {:?}", png.display(), other.err());
+                    missed.push(png.clone());
+                }
+            }
+        }
+        println!("{} frames, {} without a detectable screen", pngs.len(), missed.len());
     }
 }
