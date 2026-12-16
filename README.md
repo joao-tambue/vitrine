@@ -3,8 +3,8 @@
 Turn screen recordings into polished, device‑framed showcase videos.
 
 Record a screen or window (or import any video), drop it into a phone, tablet,
-laptop or browser frame — or keep it frameless with rounded corners and a soft
-shadow — pick a background, aspect ratio and trim, and export an H.264 MP4.
+laptop or browser frame, or keep it frameless with rounded corners and a soft
+shadow, pick a background, aspect ratio and trim, and export an H.264 MP4.
 
 Built with **Tauri 2** (Rust) + **React/TypeScript**, using **FFmpeg** for
 recording and compositing.
@@ -72,8 +72,8 @@ React UI ──invoke──▶ Rust commands ──spawn──▶ ffmpeg / ffpro
 
 **Export pipeline.** `layout.ts` computes integer output‑pixel geometry
 (canvas, device, screen hole, crop, position). The UI renders three still
-layers with Canvas 2D — background (+ shadow), the rounded screen mask, and
-the device frame — and Rust runs one FFmpeg pass:
+layers with Canvas 2D, background (+ shadow), the rounded screen mask, and
+the device frame, and Rust runs one FFmpeg pass:
 
 ```
 video → scale/crop to the hole → alphamerge(mask)
