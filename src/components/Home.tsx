@@ -164,7 +164,7 @@ export default function Home({ tools, onRecheckTools, onOpen, onRecord }: Props)
         ) : error ? (
           <div className="empty" style={{ color: "var(--danger)" }}>{error}</div>
         ) : !captureSupported ? (
-          <div className="empty">Screen recording is available on Windows. Import a video to edit it here.</div>
+          <div className="empty">Screen recording is not available on this system yet. Import a video to edit it here.</div>
         ) : list.length === 0 ? (
           <div className="empty">{tab === "window" ? "No open windows to record." : "No screens found."}</div>
         ) : (

@@ -259,7 +259,39 @@ mod platform {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+mod platform {
+    use super::{encode_jpeg, encode_png_rgba, fit, Thumbnail};
+    use crate::capture::{grab_bgra, window_icon_bgra, Source};
+
+    fn shrink(bgra: Vec<u8>, w: u32, h: u32, max_w: u32) -> Option<(Vec<u8>, u32, u32)> {
+        let (tw, th) = fit(w, h, max_w);
+        if (tw, th) == (w, h) {
+            return Some((bgra, w, h));
+        }
+        // Channel order does not matter for resampling.
+        let img = image::RgbaImage::from_raw(w, h, bgra)?;
+        let small = image::imageops::thumbnail(&img, tw, th);
+        Some((small.into_raw(), tw, th))
+    }
+
+    pub fn thumbnail(src: &Source, max_w: u32) -> Result<Thumbnail, String> {
+        let image = grab_bgra(src)
+            .and_then(|(mut px, w, h)| {
+                px.truncate((w * h * 4) as usize);
+                shrink(px, w, h, max_w)
+            })
+            .and_then(|(px, w, h)| encode_jpeg(&px, w, h));
+        let icon = if src.kind == "window" {
+            window_icon_bgra(src).and_then(|(px, w, h)| encode_png_rgba(&px, w, h))
+        } else {
+            None
+        };
+        Ok(Thumbnail { image, icon })
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 mod platform {
     use super::Thumbnail;
     use crate::capture::Source;
