@@ -2,6 +2,7 @@ mod capture;
 mod export;
 mod frames;
 mod media;
+mod thumbs;
 mod tools;
 
 use std::path::{Path, PathBuf};
@@ -99,7 +100,6 @@ async fn open_video(app: AppHandle, state: State<'_, AppState>, path: PathBuf) -
     Ok(opened)
 }
 
-/// Raw PNG body; the file name comes from the `x-name` header.
 #[tauri::command]
 fn write_render_layer(app: AppHandle, request: tauri::ipc::Request<'_>) -> CmdResult<PathBuf> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
@@ -148,6 +148,14 @@ fn default_export_path(app: AppHandle) -> PathBuf {
 #[tauri::command]
 async fn list_sources() -> CmdResult<Vec<Source>> {
     tauri::async_runtime::spawn_blocking(capture::list_sources)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn source_thumbnail(source: Source, max_size: Option<u32>) -> CmdResult<thumbs::Thumbnail> {
+    let max = max_size.unwrap_or(480).clamp(64, 1280);
+    tauri::async_runtime::spawn_blocking(move || thumbs::thumbnail(&source, max))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -243,6 +251,7 @@ pub fn run() {
             cancel_export,
             default_export_path,
             list_sources,
+            source_thumbnail,
             start_recording,
             stop_recording,
             set_capture_excluded,
@@ -252,7 +261,6 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Vitrine")
         .run(|app, event| {
-            // Child ffmpeg processes outlive us on Windows: finish them first.
             if let tauri::RunEvent::Exit = event {
                 if let Some(state) = app.try_state::<AppState>() {
                     if state.capture.is_recording() {

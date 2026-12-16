@@ -37,6 +37,13 @@ export interface CaptureSource {
   primary: boolean;
 }
 
+export interface SourceThumbnail {
+  /** JPEG data URL, or null when the source cannot be previewed (minimised, protected). */
+  image: string | null;
+  /** App icon as a PNG data URL (windows only). */
+  icon: string | null;
+}
+
 export interface ScannedFrame {
   path: string;
   name: string;
@@ -82,6 +89,8 @@ export const api = {
   getTools: (refresh = false) => invoke<Tools>("get_tools", { refresh }),
   openVideo: (path: string) => invoke<OpenedVideo>("open_video", { path }),
   listSources: () => invoke<CaptureSource[]>("list_sources"),
+  sourceThumbnail: (source: CaptureSource, maxSize = 480) =>
+    invoke<SourceThumbnail>("source_thumbnail", { source, maxSize }),
   startRecording: (source: CaptureSource, fps = 30) =>
     invoke<string>("start_recording", { source, fps }),
   stopRecording: () => invoke<{ path: string; seconds: number }>("stop_recording"),
