@@ -33,3 +33,19 @@ export const IconFwd5 = () => (
 export const IconNone = () => (
   <svg {...base}><rect x="5" y="5" width="14" height="14" rx="4" strokeDasharray="3 3" /></svg>
 );
+
+export function Logo({ size = 28 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="Vitrine">
+      <rect width="100" height="100" rx="23" fill="#EFE9DD" />
+      <path
+        d="M20 38 V24 Q20 20 24 20 H38 M80 62 V76 Q80 80 76 80 H62"
+        fill="none" stroke="#15171C" strokeWidth="7" strokeLinecap="round"
+      />
+      <path
+        d="M36 34 L50 66 L64 34"
+        fill="none" stroke="#1E6B52" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
