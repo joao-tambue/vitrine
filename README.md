@@ -23,7 +23,7 @@ recording and compositing.
   webview cannot play (MOV, MKV, HEVC, ProRes, 10‑bit…) get a quick H.264
   preview copy; exports always read the original file.
 - **Device frames**: 11 built‑in vector frames (phones, tablets, laptops,
-  browser windows; portrait and landscape), plus **your own PNG frames** —
+  browser windows; portrait and landscape), plus **your own PNG frames**, 
   point Vitrine at a folder and it detects each mockup's transparent screen
   and corner radius automatically.
 - **Frameless** mode with corner radius and drop shadow.
@@ -32,7 +32,7 @@ recording and compositing.
   **crop** presets (top/bottom half, middle) and custom crop.
 - **Trim** timeline with draggable in/out handles. Shortcuts: `Space`
   play/pause, `←/→` frame step (`Shift` = 5 s), `I`/`O` set in/out.
-- **Export** with live progress and cancel; WYSIWYG — the preview and FFmpeg
+- **Export** with live progress and cancel; WYSIWYG, the preview and FFmpeg
   use the same layout numbers.
 
 ## Requirements
