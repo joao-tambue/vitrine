@@ -29,6 +29,7 @@ pub fn capture_region(src: &Source) -> (i32, i32, u32, u32) {
     (src.x, src.y, src.width & !1, src.height & !1)
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn gdigrab_args(region: (i32, i32, u32, u32), fps: u32, encoder: &str, output: &Path) -> Vec<String> {
     let (x, y, w, h) = region;
     let mut a: Vec<String> = vec![
@@ -37,14 +38,38 @@ pub fn gdigrab_args(region: (i32, i32, u32, u32), fps: u32, encoder: &str, outpu
         "-offset_x".into(), x.to_string(), "-offset_y".into(), y.to_string(),
         "-video_size".into(), format!("{w}x{h}"), "-i".into(), "desktop".into(),
     ];
-    match encoder {
-        "h264_mf" => a.extend(["-c:v", "h264_mf", "-b:v", "20M", "-pix_fmt", "nv12"].map(String::from)),
-        _ => a.extend(
-            ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p"].map(String::from),
-        ),
-    }
+    a.extend(record_encoder_args(encoder));
     a.push(output.to_string_lossy().into_owned());
     a
+}
+
+#[cfg_attr(windows, allow(dead_code))]
+/// `display` is the X server name, e.g. `:0`. Offsets are root-window pixels.
+pub fn x11grab_args(
+    display: &str,
+    region: (i32, i32, u32, u32),
+    fps: u32,
+    encoder: &str,
+    output: &Path,
+) -> Vec<String> {
+    let (x, y, w, h) = region;
+    let mut a: Vec<String> = vec![
+        "-hide_banner".into(), "-y".into(), "-f".into(), "x11grab".into(),
+        "-framerate".into(), fps.to_string(), "-draw_mouse".into(), "1".into(),
+        "-video_size".into(), format!("{w}x{h}"), "-i".into(), format!("{display}+{x},{y}"),
+    ];
+    a.extend(record_encoder_args(encoder));
+    a.push(output.to_string_lossy().into_owned());
+    a
+}
+
+fn record_encoder_args(encoder: &str) -> Vec<String> {
+    match encoder {
+        "h264_mf" => ["-c:v", "h264_mf", "-b:v", "20M", "-pix_fmt", "nv12"].map(String::from).to_vec(),
+        _ => ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p"]
+            .map(String::from)
+            .to_vec(),
+    }
 }
 
 struct Recording {
@@ -79,11 +104,14 @@ impl CaptureState {
         }
 
         let mut cmd = command(tools.ffmpeg()?);
+        #[cfg(windows)]
         cmd.args(gdigrab_args(region, fps, tools.encoder(), &output))
             // Make ffmpeg DPI-aware so offsets and sizes are physical pixels
             // on scaled (125%/150%…) displays, matching Win32 coordinates.
-            .env("__COMPAT_LAYER", "HighDpiAware")
-            .stdin(Stdio::piped())
+            .env("__COMPAT_LAYER", "HighDpiAware");
+        #[cfg(not(windows))]
+        cmd.args(x11grab_args(&platform::x_display(), region, fps, tools.encoder(), &output));
+        cmd.stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
         let mut child = cmd.spawn().map_err(|e| format!("Could not start ffmpeg: {e}"))?;
@@ -150,6 +178,8 @@ impl CaptureState {
 }
 
 pub use platform::{list_sources, set_capture_excluded};
+#[cfg(target_os = "linux")]
+pub use platform::{grab_bgra, window_icon_bgra};
 
 #[cfg(windows)]
 mod platform {
@@ -332,11 +362,15 @@ mod platform {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+#[path = "capture_x11.rs"]
+mod platform;
+
+#[cfg(not(any(windows, target_os = "linux")))]
 mod platform {
     use super::Source;
 
-    const MSG: &str = "Screen recording is available on Windows in this version. Import a video instead.";
+    const MSG: &str = "Screen recording is not available on this system yet. Import a video instead.";
 
     pub fn list_sources() -> Result<Vec<Source>, String> {
         Ok(Vec::new())
@@ -348,6 +382,10 @@ mod platform {
 
     pub fn set_capture_excluded(_: isize, _: bool) -> Result<(), String> {
         Ok(())
+    }
+
+    pub fn x_display() -> String {
+        String::new()
     }
 }
 
@@ -371,6 +409,15 @@ mod tests {
         assert!(s.contains("-f gdigrab -framerate 30"));
         assert!(s.contains("-offset_x 10 -offset_y 20 -video_size 1280x720 -i desktop"));
         assert!(s.contains("-preset ultrafast"));
+        assert_eq!(a.last().unwrap(), "out.mp4");
+    }
+
+    #[test]
+    fn x11grab_command_line() {
+        let a = x11grab_args(":1", (1920, 0, 2560, 1440), 30, "libx264", Path::new("out.mp4"));
+        let s = a.join(" ");
+        assert!(s.contains("-f x11grab -framerate 30 -draw_mouse 1"));
+        assert!(s.contains("-video_size 2560x1440 -i :1+1920,0"));
         assert_eq!(a.last().unwrap(), "out.mp4");
     }
 }

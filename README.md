@@ -109,14 +109,36 @@ border). The corner radius is estimated from the diagonal distance between
 the hole's bounding‑box corner and the fill: `r = t / (1 − 1/√2)`. Results
 are cached by file size + mtime.
 
+## Releases
+
+CI (`.github/workflows/ci.yml`) runs the type check, the TypeScript and Rust
+tests, and a debug build on Windows and Ubuntu for every pull request and push
+to `main`.
+
+The version lives in `package.json` only (`tauri.conf.json` reads it, and
+`npm version` copies it into `Cargo.toml`/`Cargo.lock`). To ship:
+
+```bash
+npm version 0.2.0       # bumps, commits "0.2.0" and tags v0.2.0
+git push --follow-tags  # the tag starts .github/workflows/release.yml
+```
+
+The release workflow builds the Windows installer (`.exe`, NSIS) and the Linux
+packages (`.deb`, `.rpm`, `.AppImage`, built on Ubuntu 22.04 so they run on
+glibc 2.35+), attaches them with a `SHA256SUMS` file to a **draft** GitHub
+Release, and stops. Review the draft, then press *Publish release*. Tags with a
+suffix (`v0.2.0-beta.1`) become pre-releases.
+
 ## Roadmap
 
 Windows, Linux and macOS packaging plan: [docs/PLANO_MULTIPLATAFORMA.md](docs/PLANO_MULTIPLATAFORMA.md).
 
 ## Notes & limits
 
-- Screen recording is implemented for Windows; macOS/Linux builds are
-  import‑only for now (the rest of the app is cross‑platform).
+- Screen recording works on Windows (gdigrab) and on Linux in X11 sessions
+  (x11grab). On Linux Wayland and on macOS the app is import‑only for now; set
+  `VITRINE_FORCE_X11=1` to try X11 capture under XWayland anyway. On X11 the
+  recording pill cannot be hidden from a full‑screen capture.
 - Window recording captures the window's on‑screen rectangle (the window is
   brought to the front), which avoids the black frames GPU‑composited apps
   produce with per‑window capture.
