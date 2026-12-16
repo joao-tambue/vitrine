@@ -109,6 +109,10 @@ border). The corner radius is estimated from the diagonal distance between
 the hole's bounding‑box corner and the fill: `r = t / (1 − 1/√2)`. Results
 are cached by file size + mtime.
 
+## Roadmap
+
+Windows, Linux and macOS packaging plan: [docs/PLANO_MULTIPLATAFORMA.md](docs/PLANO_MULTIPLATAFORMA.md).
+
 ## Notes & limits
 
 - Screen recording is implemented for Windows; macOS/Linux builds are
